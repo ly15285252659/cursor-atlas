@@ -20,7 +20,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--scan", metavar="DIR", default=None, help="只读扫描目录；默认定位 桌面\\windows鼠标指针")
     parser.add_argument("--headless", action="store_true", help="不打开窗口，在终端输出识别报告")
     parser.add_argument("--json", action="store_true", help="输出机器可读 JSON（隐含 --headless）")
-    parser.add_argument("--theme", choices=("dark", "light"), default="dark", help="界面主题：dark 夜间 / light 日间")
+    parser.add_argument("--theme", choices=("dark", "light"), default=None, help="界面主题：dark 夜间 / light 日间；省略时沿用上次切换并记住的主题")
     parser.add_argument("--view", choices=("half", "full"), default="half", help="启动窗口：half 半屏 / full 全屏")
     parser.add_argument("--version", action="version", version=f"Cursor Atlas {__version__}")
     parser.add_argument("--check-update", action="store_true", help="向上游开源仓库查询最新 Release，并输出 JSON")

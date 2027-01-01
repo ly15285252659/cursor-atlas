@@ -90,6 +90,28 @@ class UpgradeUiTests(unittest.TestCase):
         self._env.stop()
         self._temp.cleanup()
 
+    def test_theme_toggle_persists_across_restart(self):
+        self.app.toggle_theme("light")
+        self.root.update()
+        self.assertEqual(self.app.theme_name, "light")
+        self.assertIs(self.app.theme, ui.THEMES["light"])
+        self.assertEqual(json.loads(self.app._prefs_path.read_text(encoding="utf-8"))["theme"], "light")
+        self.app._on_close()
+        self.root.update()
+        second_root = tk.Tk()
+        try:
+            with mock.patch("cursor_atlas.ui.scan_workspace", return_value=self.report):
+                restarted = ui.CursorAtlasApp(second_root, initial_scan=[str(self.base / "source")], view_mode="half")
+            self.assertEqual(restarted.theme_name, "light")
+            self.assertIs(restarted.theme, ui.THEMES["light"])
+            restarted._developer_notice_ack = True
+            restarted._on_close()
+        finally:
+            try:
+                second_root.destroy()
+            except tk.TclError:
+                pass
+
     def test_scroll_moves_header_search_and_cards_together_without_overlap(self):
         canvas = self.app.canvas
         self.assertGreater(self.app._grid_max_scroll, self.app.TOPBAR_H)
@@ -141,6 +163,105 @@ class UpgradeUiTests(unittest.TestCase):
         self.assertAlmostEqual(rerendered[1], topbar[1], delta=1)
         self.assertLessEqual(rerendered[3], grid[1] + 1)
         self.assertAlmostEqual(self.app.canvas.coords(self.app._search_window_id)[1], 42 - moved, delta=1)
+
+    def test_grid_scrollbar_can_be_dragged_and_back_to_top_works(self):
+        canvas = self.app.canvas
+        self.assertTrue(canvas.find_withtag("scrollbar"))
+        self.assertTrue(canvas.find_withtag("scrollbar_track"))
+        self.assertTrue(canvas.tag_bind("scrollbar", "<Button-1>"))
+        self.assertTrue(canvas.tag_bind("scrollbar", "<B1-Motion>"))
+        self.app._scroll_grid_by(-300)
+        self.root.update()
+        self.assertGreater(self.app._grid_scroll, 40)
+        back_items = canvas.find_withtag("back_top_grid")
+        self.assertTrue(back_items)
+        self.assertTrue(all(canvas.itemcget(item, "state") == "normal" for item in back_items))
+        self.app._back_to_top("back_top_grid")
+        self.root.update()
+        self.assertEqual(self.app._grid_scroll, 0)
+        self.assertTrue(all(canvas.itemcget(item, "state") == "hidden" for item in canvas.find_withtag("back_top_grid")))
+        bbox = canvas.bbox(self.app._scroll_thumb_id)
+        self.assertIsNotNone(bbox)
+        self.app._grid_scrollbar_press(SimpleNamespace(y=bbox[1] + 5))
+        self.app._grid_scrollbar_motion(SimpleNamespace(y=bbox[1] + 160))
+        self.app._grid_scrollbar_release(None)
+        self.root.update()
+        self.assertGreater(self.app._grid_scroll, 0)
+        self.app._grid_scrollbar_press(SimpleNamespace(y=bbox[1] + 5))
+        self.app._grid_scrollbar_motion(SimpleNamespace(y=100000))
+        self.app._grid_scrollbar_release(None)
+        self.assertEqual(self.app._grid_scroll, self.app._grid_max_scroll)
+
+    def test_drawer_scrollbar_can_be_dragged_and_back_to_top_works(self):
+        self.app.width = min(self.app.width, 1180)
+        self.app.height = 640
+        self.app._render_report(self.report)
+        uid = self.report.cards[0].uid
+        self.app._select_card(uid)
+        self.root.update()
+        self.assertGreater(self.app._drawer_max_scroll, 0)
+        canvas = self.app.canvas
+        self.assertTrue(canvas.find_withtag("drawer_scrollbar"))
+        self.assertTrue(canvas.find_withtag("drawer_scrollbar_track"))
+        self.assertTrue(canvas.tag_bind("drawer_scrollbar", "<Button-1>"))
+        bbox = canvas.bbox(self.app._drawer_thumb_id)
+        self.assertIsNotNone(bbox)
+        self.app._drawer_scrollbar_press(SimpleNamespace(y=bbox[1] + 5))
+        self.app._drawer_scrollbar_motion(SimpleNamespace(y=bbox[1] + 120))
+        self.app._drawer_scrollbar_release(None)
+        self.root.update()
+        self.assertGreater(self.app._drawer_scroll, 0)
+        back_items = canvas.find_withtag("back_top_drawer")
+        self.assertTrue(back_items)
+        self.assertTrue(all(canvas.itemcget(item, "state") == "normal" for item in back_items))
+        self.app._back_to_top("back_top_drawer")
+        self.root.update()
+        self.assertEqual(self.app._drawer_scroll, 0)
+        self.assertTrue(all(canvas.itemcget(item, "state") == "hidden" for item in canvas.find_withtag("back_top_drawer")))
+
+    def test_detail_scrollbar_and_back_to_top(self):
+        self.app._right_click_card(None, self.report.cards[0].uid)
+        self.root.update()
+        detail = self.app._detail
+        self.assertIsNotNone(detail)
+        detail._refresh_detail_scroll_ui()
+        first, last = detail.canvas.yview()
+        self.assertLess(float(last) - float(first), 0.999)
+        height = max(1, detail._scroll_canvas.winfo_height())
+        detail._d_scroll_press(SimpleNamespace(y=4))
+        detail._d_scroll_motion(SimpleNamespace(y=height * 0.7))
+        detail._d_scroll_release(None)
+        self.root.update()
+        detail._refresh_detail_scroll_ui()
+        self.assertGreater(float(detail.canvas.yview()[0]), 0.05)
+        self.assertTrue(detail._d_top_visible)
+        detail._scroll_to_top()
+        self.root.update()
+        detail._refresh_detail_scroll_ui()
+        self.assertAlmostEqual(float(detail.canvas.yview()[0]), 0.0, places=3)
+        self.assertFalse(detail._d_top_visible)
+        detail.close()
+
+    def test_member_hover_tooltip_shows_full_description_and_hides(self):
+        record = self.report.cards[0].primary
+        self.app._member_hover(record, SimpleNamespace(x_root=220, y_root=220))
+        self.root.update()
+        tip = self.app._tooltip
+        self.assertIsNotNone(tip.window)
+        self.assertTrue(tip.window.winfo_exists())
+        texts = [tip.canvas.itemcget(item, "text") for item in tip.canvas.find_all() if tip.canvas.type(item) == "text"]
+        joined = "\n".join(texts)
+        self.assertIn(record.scheme_name, joined)
+        self.assertIn("方案：", joined)
+        self.assertIn("版本：", joined)
+        self.assertIn("角色：", joined)
+        self.app._member_leave()
+        self.root.update()
+        deadline = time.monotonic() + 2
+        while tip.window.state() != "withdrawn" and time.monotonic() < deadline:
+            self.root.update()
+            time.sleep(0.01)
+        self.assertEqual(tip.window.state(), "withdrawn")
 
     def test_recent_right_click_removes_only_history(self):
         record = self.report.cards[0].primary

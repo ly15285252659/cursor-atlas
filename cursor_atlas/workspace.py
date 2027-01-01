@@ -6,7 +6,6 @@ import hashlib
 import json
 import os
 import pickle
-import shutil
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -44,6 +43,7 @@ class LibrarySync:
     created: int = 0
     reused: int = 0
     fallback: int = 0
+    in_place: int = 0
     archives: int = 0
     elapsed_ms: float = 0.0
 
@@ -69,12 +69,31 @@ def _same_file(source: Path, dest: Path) -> bool:
         return False
 
 
+def _volume_id(path: Path) -> int | None:
+    try:
+        return os.stat(path).st_dev
+    except OSError:
+        return None
+
+
+def _count_archives(root: Path) -> int:
+    archives = 0
+    try:
+        for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+            dirnames[:] = [d for d in dirnames if d.casefold() != "__macosx"]
+            archives += sum(1 for name in filenames if name.casefold().endswith(".zip"))
+    except OSError:
+        pass
+    return archives
+
+
 def sync_library(source_roots: list[str]) -> LibrarySync:
     started = time.perf_counter()
     sources = _normalized_roots(source_roots)
     result = LibrarySync(source_roots=sources, scan_roots=[])
     library = library_dir()
     library.mkdir(parents=True, exist_ok=True)
+    library_volume = _volume_id(library)
     used: set[str] = set()
     for text in sources:
         root = Path(text).resolve()
@@ -84,6 +103,13 @@ def sync_library(source_roots: list[str]) -> LibrarySync:
             continue
         except ValueError:
             pass
+        archives = _count_archives(root)
+        result.archives += archives
+        if library_volume is None or _volume_id(root) != library_volume:
+            # 跨卷无法建立 NTFS 硬链接：直接原位扫描源目录，避免把整目录复制到工作区。
+            result.in_place += 1
+            result.scan_roots.append(str(root))
+            continue
         name = root.name or "素材"
         candidate = name
         index = 2
@@ -93,7 +119,9 @@ def sync_library(source_roots: list[str]) -> LibrarySync:
         used.add(candidate.casefold())
         dest_root = library / candidate
         dest_root.mkdir(parents=True, exist_ok=True)
-        failed = 0
+        created_links: list[Path] = []
+        reused = 0
+        unsupported = False
         for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
             dirnames[:] = sorted(d for d in dirnames if d.casefold() != "__macosx")
             for filename in sorted(filenames):
@@ -103,24 +131,32 @@ def sync_library(source_roots: list[str]) -> LibrarySync:
                 try:
                     rel = source.relative_to(root)
                     dest = dest_root / rel
-                    result.archives += 1
                     if dest.exists() and _same_file(source, dest):
-                        result.reused += 1
+                        reused += 1
                         continue
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     if dest.exists():
                         dest.unlink()
-                    try:
-                        os.link(source, dest)
-                        result.created += 1
-                    except OSError:
-                        temp = dest.with_suffix(dest.suffix + ".tmp")
-                        shutil.copy2(source, temp)
-                        os.replace(temp, dest)
-                        result.fallback += 1
+                    os.link(source, dest)
                 except OSError:
-                    failed += 1
-        result.scan_roots.append(str(dest_root) if failed == 0 else text)
+                    unsupported = True
+                    break
+                created_links.append(dest)
+            if unsupported:
+                break
+        if unsupported:
+            # 文件系统不支持硬链接：回滚本次新建的链接，改为原位扫描源目录，不做整目录复制。
+            for link in created_links:
+                try:
+                    link.unlink()
+                except OSError:
+                    pass
+            result.in_place += 1
+            result.scan_roots.append(str(root))
+            continue
+        result.reused += reused
+        result.created += len(created_links)
+        result.scan_roots.append(str(dest_root))
     result.elapsed_ms = (time.perf_counter() - started) * 1000.0
     return result
 
