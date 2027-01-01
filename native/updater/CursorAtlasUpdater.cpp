@@ -82,7 +82,7 @@ int wmain(int argc, wchar_t** argv) {
     if (argc != 6) return 2;
     DWORD parent = wcstoul(argv[1], nullptr, 10); std::wstring mode = argv[2]; fs::path source = argv[3], target = argv[4], logPath = argv[5];
     fs::create_directories(logPath.parent_path()); log_file.open(logPath, std::ios::app | std::ios::binary);
-    Log(L"helper start version=0.8.1 mode=" + mode);
+    Log(L"helper start version=0.8.2 mode=" + mode);
     WaitParent(parent);
     bool ok = false; fs::path launch;
     if (mode == L"portable") { ok = InstallPortable(source, target, logPath.parent_path()); launch = target; }

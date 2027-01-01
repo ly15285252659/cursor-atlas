@@ -1,8 +1,19 @@
-# 光标图鉴 · Cursor Atlas 0.8.1
+# 光标图鉴 · Cursor Atlas 0.8.2
 
 面向 Windows 的鼠标启动器与鼠标指针皮肤管理工具。
 
 > **项目定位**：本项目由 **洛雨烟云** 开发，最初的出发点是为 B 站 UP 主 **闪电蘑菇** 制作一款好用的鼠标启动器；同时，它也兼顾其他鼠标皮肤的使用，可以浏览、导入并应用其他来源的鼠标皮肤。
+
+## v0.8.2：贡献者 jcfun 带来的界面与素材扫描改进
+
+特别感谢新贡献者 **@jcfun** 的改进！他的仓库：[jcfun/cursor-atlas](https://github.com/jcfun/cursor-atlas)，本次改动通过 [PR #1](https://github.com/ly15285252659/cursor-atlas/pull/1) 合并，九个提交的原始作者署名均保留在 Git 历史中。完整公告见 [v0.8.2 发布说明](docs/releases/v0.8.2.md)。
+
+- **大字号界面**：全局字体由四档改为 `90% / 100% / 125% / 150% / 175% / 200% / 225% / 250%` 下拉框；顶栏可自动分两行，侧栏矢量图标与标签对齐，抽屉、方案详情窗口、设置页、作者页、诊断浮层、Toast、各类弹窗和加载页均按实际字体宽高重排，搜索提示完整显示。
+- **跨卷原位扫描**：源目录与 `Library` 不同卷或硬链接失败时直接原位扫描，不再把整库 ZIP 复制到 C 盘；同卷继续使用零数据拷贝的 NTFS 硬链接。`Ctrl+O` 选择的目录记入 `extra_roots`，下次启动继续使用。
+- **加载页与浏览体验**：加载页转圈弧线、圆点持续运动并每秒刷新已用时；网格、抽屉、详情窗口的滚动条可拖动，向下滚动后出现“↑ 回到顶部”；版本/档位标签悬浮可查看完整介绍。
+- **版本与档位切换**：多成员卡片可在右侧抽屉和方案详情窗口选择动态、静态、纯指针版本及作者提供的 A–E 指针大小档；切换会同步预览、应用、导出、文件夹和删除目标，并记住每张卡片的选择。
+- **窗口与主题记忆**：主窗口和详情窗口记住位置、大小及最大化状态，启动时校验并收拢到当前虚拟桌面；日间/夜间主题重启后保持，命令行显式 `--theme` 仍优先。
+- v0.8.0/v0.8.1 的滚动头部、真实删除、桌面右键菜单、自动更新公告和“立即更新”均保留并适配新布局。
 
 ## v0.8.1：上游自动覆盖更新、一次公告与最近使用菜单点外关闭
 
@@ -74,7 +85,7 @@
 - 皮肤来源作者：闪电蘑菇（B 站 UID `24615859`，https://space.bilibili.com/24615859）
 - 现阶段可用皮肤来源均属于闪电蘑菇；相关作品版权归原作者所有。
 - 开源仓库：**https://github.com/ly15285252659/cursor-atlas**（公开仓库，已推送 `main`）。配置位于 `cursor_atlas/project_info.py` 的 `REPOSITORY_URL`。
-- 夸克网盘目标位置与分享方式：**【待补充：网盘路径 / 分享方式】**。v0.8.1 发布压缩包由 `packaging/build.ps1` 生成到 `dist/CursorAtlas-0.8.1-win64.zip`；当前未上传、未创建分享链接。
+- 夸克网盘目标位置与分享方式：**【待补充：网盘路径 / 分享方式】**。v0.8.2 发布压缩包由 `packaging/build.ps1` 生成到 `dist/CursorAtlas-0.8.2-win64.zip`；当前未上传、未创建分享链接。
 
 首次启动（同一用户配置下没有确认记录）会在主界面显示模态「开发者声明」，文案来源 `project_info.DEVELOPER_STATEMENT`：欢迎语、开发者为洛雨烟云、初衷是为闪电蘑菇制作鼠标启动器、现阶段来源归属、兼顾其他皮肤、Star 邀请、署名。弹窗提供「★ 为开源仓库点个 Star」与「我已知晓」。
 
@@ -93,7 +104,7 @@
 
 ### 发布、Git 与跨电脑验证
 
-- 夸克网盘尚未上传：目标路径/分享方式待补充。v0.8.1 由下面“构建与分发”生成完整源码对应的运行目录、单文件版与原生桌面菜单载荷。
+- 夸克网盘尚未上传：目标路径/分享方式待补充。v0.8.2 由下面“构建与分发”生成完整源码对应的运行目录、单文件版与原生桌面菜单载荷。
 - Git：已初始化并推送至公开仓库 https://github.com/ly15285252659/cursor-atlas；`.gitignore` 排除构建产物和安装包。
 - 跨电脑：详见交付说明；本机无法实际取得第二台独立硬件/Windows 环境，只做干净用户配置、不同目录的解压运行冒烟，结论限定为可移植性预检，不冒充实机跨电脑测试。
 
@@ -217,7 +228,7 @@ cd "C:\Users\ASUS\Desktop\可视化工作台开发\cursor-atlas"
 powershell -NoProfile -ExecutionPolicy Bypass -File packaging/build.ps1
 ```
 
-`packaging/build.ps1` 生成 onedir `dist\CursorAtlas\` 与 `dist\CursorAtlas-0.8.1-win64.zip`；`packaging/build_portable.ps1` 生成单文件 `dist\portable\CursorAtlas-Portable.exe`，可备份旧版后复制为桌面的 `光标图鉴.exe`，原有 `光标图鉴.lnk` 仍指向该入口。首次运行生成 `Library`、`Cache`；之后直接命中缓存。
+`packaging/build.ps1` 生成 onedir `dist\CursorAtlas\` 与 `dist\CursorAtlas-0.8.2-win64.zip`；`packaging/build_portable.ps1` 生成单文件 `dist\portable\CursorAtlas-Portable.exe`，可备份旧版后复制为桌面的 `光标图鉴.exe`，原有 `光标图鉴.lnk` 仍指向该入口。首次运行生成 `Library`、`Cache`；之后直接命中缓存。
 
 桌面一级右键入口需要额外编译原生组件（Visual Studio 2022/2026 Build Tools 的 MSVC x64、Windows SDK、CMake、Ninja）：
 

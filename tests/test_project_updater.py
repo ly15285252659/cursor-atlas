@@ -1,6 +1,7 @@
 import os
 import unittest
 import urllib.error
+from pathlib import Path
 from unittest import mock
 
 from cursor_atlas import __version__
@@ -72,7 +73,14 @@ class UpdaterTests(unittest.TestCase):
         self.assertEqual(len(calls), 2)
 
     def test_current_package_version(self):
-        self.assertEqual(__version__, "0.8.1")
+        self.assertEqual(__version__, "0.8.2")
+
+    def test_release_notes_credit_contributor_in_in_app_summary(self):
+        notes = (Path(__file__).resolve().parents[1] / "docs" / "releases" / "v0.8.2.md").read_text(encoding="utf-8")
+        items = updater.summarize_release_notes(notes, max_items=5, max_chars=110)
+        self.assertEqual(len(items), 5)
+        self.assertIn("@jcfun", items[0])
+        self.assertIn("jcfun/cursor-atlas", items[0])
 
     def test_release_notes_are_summarized_as_short_plain_bullets(self):
         notes = "# 标题\n\n## 新功能\n- **自动检查更新**：启动后静默检查。\n- 修复[菜单关闭](https://example.invalid)。\n- `更新公告`只弹一次。\n1. 第四项\n- 第五项\n- 第六项不应出现\n"

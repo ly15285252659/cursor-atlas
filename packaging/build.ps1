@@ -21,7 +21,7 @@ python -B -m PyInstaller --noconfirm --clean --onedir --windowed `
   --exclude-module matplotlib --exclude-module scipy --exclude-module pandas `
   $entry
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed" }
-$zip = Join-Path $root "dist/CursorAtlas-0.8.1-win64.zip"
+$zip = Join-Path $root "dist/CursorAtlas-0.8.2-win64.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
 Compress-Archive -Path (Join-Path $root "dist/CursorAtlas") -DestinationPath $zip -CompressionLevel Optimal
 Write-Host "Built: $(Join-Path $root 'dist/CursorAtlas/CursorAtlas.exe')"
